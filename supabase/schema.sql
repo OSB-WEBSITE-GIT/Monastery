@@ -180,7 +180,8 @@ alter table public.events add column if not exists repeats_yearly boolean not nu
 -- Links may only be web, e-mail, phone or on-site addresses (blocks javascript: and similar).
 create or replace function public.is_safe_link(u text)
 returns boolean language sql immutable as $$
-  select u is null or u ~* '^(https?://|mailto:|tel:)' or u ~ '^#[A-Za-z0-9_-]*$' or u ~ '^/[^/]'
+  select u is null or u ~* '^(https?://|mailto:|tel:)' or u ~ '^#[A-Za-z0-9_-]*$' or u ~ '^/[^/\\]'
+         or u ~ '^[A-Za-z0-9_-]+\.html(#[A-Za-z0-9_-]*)?$'   -- a page of the site, e.g. patrons.html
 $$;
 do $$ begin
   alter table public.sections      drop constraint if exists sections_cta_link_safe;

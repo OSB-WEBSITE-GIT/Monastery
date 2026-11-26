@@ -8,10 +8,14 @@
   /* Links: only web, e-mail, phone and on-site addresses are allowed. Anything else (e.g. javascript:) becomes "#". */
   function safeUrl(u) {
     const v = String(u ?? "").trim();
-    if (/^(https?:\/\/|mailto:|tel:)/i.test(v) || /^#[\w-]*$/.test(v) || /^\/(?![\/\\])/.test(v)) return v;
+    if (/^(https?:\/\/|mailto:|tel:)/i.test(v) || /^#[\w-]*$/.test(v) || /^\/(?![\/\\])/.test(v) || /^[\w-]+\.html(#[\w-]*)?$/i.test(v)) return v;
     return "#";
   }
   OSB.safeUrl = safeUrl;
+  /* A section can have a page of its own (e.g. patrons.html: <body data-page="patrons">). That page shows only that section,
+     with a back button; the main page shows just its heading, introduction and a button. */
+  const PAGE = (document.body && document.body.dataset.page) || "";
+  const href = (t) => (PAGE && /^#[\w-]+$/.test(t || "") ? "index.html" + t : safeUrl(t));   // on a page of its own, menu anchors lead back to the main page
   /* Rich-text sanitiser (built in, no external library). Parses into an inert document and keeps only
      simple formatting tags; everything else is unwrapped or removed. Running it twice gives the same result. */
   const KEEP = new Set(["P", "BR", "B", "STRONG", "I", "EM", "U", "A", "UL", "OL", "LI", "BLOCKQUOTE", "H3", "H4", "SPAN"]);
@@ -164,8 +168,12 @@
     <ol class="steps">${items(s).map((it) => `<li ${rowAttr("section_items", it)}>${T("span", "section_items", it.id, "title", it.title, "t")}${T("span", "section_items", it.id, "body", it.body, "d")}</li>`).join("")}</ol>${cta(s)}</div></section>`;
   R.cards = (s) => {
     const its = items(s), st = s.settings || {};
+    // "own_page": the full list lives on its own page (<slug>.html); here only the heading, the introduction and a button
+    if (st.own_page && !PAGE) return `<section class="block" id="${esc(s.slug)}" data-section="${s.id}"><div class="wrap">${head(s)}${cta(s)}</div></section>`;
     // the featured card shows a framed profile photo (same shape for everyone, repositioned with "Adjust photo") on the left, with the text on the right
-    const card = (it, cls = "") => `<div class="card ${cls}" ${rowAttr("section_items", it)}>${under ? T("span", "section_items", it.id, "label", it.label, "label") : ""}${PH(cls === "featured" ? "profile" : st.photo === "portrait" ? "portrait" : "card", "section_items", it.id, "image_url", it.image_url, tr(it.title).v)}${cls === "featured" ? '<div class="card-text">' : ""}${under ? "" : T("span", "section_items", it.id, "label", it.label, "label")}${T("span", "section_items", it.id, "title", it.title, "t")}${T("div", "section_items", it.id, "body", it.body, "d", "rich")}${it.link ? `<a href="${esc(safeUrl(it.link))}"${ext(it.link)}>${esc(L("read_more"))} →</a>` : ""}${cls === "featured" ? "</div>" : ""}</div>`;
+    const ph = (it, cls) => PH(cls === "featured" ? "profile" : st.photo === "portrait" ? "portrait" : "card", "section_items", it.id, "image_url", it.image_url, tr(it.title).v);
+    // a large profile with no photo yet (visitors) is text only, full width: the photo is added later in the editor
+    const card = (it, cls = "") => `<div class="card ${cls}${cls === "featured" && !ph(it, cls) ? " no-photo" : ""}" ${rowAttr("section_items", it)}>${under ? T("span", "section_items", it.id, "label", it.label, "label") : ""}${ph(it, cls)}${cls === "featured" ? '<div class="card-text">' : ""}${under ? "" : T("span", "section_items", it.id, "label", it.label, "label")}${T("span", "section_items", it.id, "title", it.title, "t")}${T("div", "section_items", it.id, "body", it.body, "d", "rich")}${it.link ? `<a href="${esc(safeUrl(it.link))}"${ext(it.link)}>${esc(L("read_more"))} →</a>` : ""}${cls === "featured" ? "</div>" : ""}</div>`;
     // "feature_first": the first card is shown large in the centre, the others below it
     // "feature_all": every card is shown large, one below the other, all with the same photo width
     const all = !!st.feature_all, feature = all || (st.feature_first && its.length > 1);
@@ -335,9 +343,9 @@
     const site = setting("site");
     const menu = S.db.menu_items.filter((m) => !m.parent_id).sort((a, b) => a.sort - b.sort);
     const kids = (m) => S.db.menu_items.filter((x) => x.parent_id === m.id).sort((a, b) => a.sort - b.sort);
-    const link = (m) => `<a href="${esc(safeUrl(m.target))}"${ext(m.target)} ${rowAttr("menu_items", m)}>${T("span", "menu_items", m.id, "label", m.label)}</a>`;
+    const link = (m) => `<a href="${esc(href(m.target))}"${ext(m.target)} ${rowAttr("menu_items", m)}>${T("span", "menu_items", m.id, "label", m.label)}</a>`;
     $("#masthead").innerHTML = `<div class="wrap">${site.emblem_url ? `<img class="emblem" src="${esc(site.emblem_url)}" alt="Arms of Vallombrosa" data-img="site_settings|site|emblem_url">` : ""}
-      <a class="wordmark" href="#top">${T("span", "site_settings", "site", "name", site.name, "name", "inline")}${T("span", "site_settings", "site", "subtitle", site.subtitle, "sub")}</a>
+      <a class="wordmark" href="${PAGE ? "index.html" : "#top"}">${T("span", "site_settings", "site", "name", site.name, "name", "inline")}${T("span", "site_settings", "site", "subtitle", site.subtitle, "sub")}</a>
       <button type="button" class="mode-toggle" data-mode-toggle aria-label="${S.mode === "dark" ? "Light theme" : "Dark theme"}" title="${S.mode === "dark" ? "Light theme" : "Dark theme"}">${S.mode === "dark" ? "☀" : "☾"}</button><div class="lang" role="group" aria-label="Language / ഭാഷ"><button type="button" id="lang-en" data-lang="en" lang="en" aria-label="English" title="English" aria-pressed="${S.lang === "en"}">En</button><span aria-hidden="true">/</span><button type="button" id="lang-ml" data-lang="ml" lang="en" aria-label="മലയാളം (Malayalam)" title="മലയാളം" aria-pressed="${S.lang === "ml"}">Ma</button></div></div>`;
     $("#nav").innerHTML = `<div class="wrap"><ul>${menu.map((m) => {
       const k = kids(m);
@@ -406,12 +414,16 @@
     const secs = [...S.db.sections].sort((a, b) => a.sort - b.sort);
     // the tiles section directly after the hero is drawn inside the hero band
     heroTiles = null;
-    const hi = secs.findIndex((s) => s.kind === "hero");
+    const hi = PAGE ? -1 : secs.findIndex((s) => s.kind === "hero");
     if (hi >= 0 && secs[hi + 1] && secs[hi + 1].kind === "tiles" && !tr(secs[hi + 1].title).v) heroTiles = secs[hi + 1];
     chrome();
-    $("#main").innerHTML = secs.filter((s) => s !== heroTiles && s.kind !== "intro").map((s) => (R[s.kind] || R.text)(s).replace(/data-section="([^"]+)"/, `data-section="$1"${s.visible === false ? ' data-hidden="1"' : ""} data-kind="${s.kind}"`)).join("");
+    const backText = L("back_main") || (S.lang === "ml" ? "പ്രധാന പേജിലേക്ക് മടങ്ങുക" : "Back to main page");
+    const back = `<div class="wrap back-row"><a class="back-btn" href="index.html#${esc(PAGE)}"><span aria-hidden="true">←</span> ${esc(backText)}</a></div>`;
+    const mine = PAGE ? secs.filter((s) => s.slug === PAGE) : secs;
+    const gone = `<div class="wrap"><p class="muted">${S.lang === "ml" ? "ഈ പേജ് ലഭ്യമല്ല." : "This page is not available."}</p></div>`;
+    $("#main").innerHTML = (PAGE ? back : "") + (PAGE && !mine.length ? gone : "") + mine.filter((s) => s !== heroTiles && s.kind !== "intro").map((s) => (R[s.kind] || R.text)(s).replace(/data-section="([^"]+)"/, `data-section="$1"${s.visible === false ? ' data-hidden="1"' : ""} data-kind="${s.kind}"`)).join("") + (PAGE ? back : "");
     // the band colour on every second section, starting with the first one (Leadership)
-    const bands = th.bands !== false; let n = 0;
+    const bands = th.bands !== false && !PAGE; let n = 0;
     document.querySelectorAll("#main > section.block").forEach((el) => { if (el.dataset.hidden === "1" && !S.editing) return; el.classList.toggle("band", bands && n++ % 2 === 0); });
     moreButtons();
     updateNow();
@@ -522,6 +534,7 @@
       document.getElementById("boot").remove();
       document.getElementById("app").hidden = false;
       if (OSB.Intro) { try { OSB.Intro.mount({ db: S.db, lang: S.lang, user: S.user, setting }); } catch (e) { console.warn("Opening scene:", e); } }
+      { const h = location.hash; if (/^#[\w-]+$/.test(h)) { const el = document.getElementById(h.slice(1)); if (el) el.scrollIntoView(); } }   // e.g. coming back from patrons.html
       if (OSB.editorInit) OSB.editorInit();
     } catch (err) {
       console.error(err);
