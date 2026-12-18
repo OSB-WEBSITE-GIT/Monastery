@@ -170,6 +170,14 @@
     const its = items(s), st = s.settings || {};
     // "own_page": the full list lives on its own page (<slug>.html); here only the heading, the introduction and a button
     if (st.own_page && !PAGE) return `<section class="block" id="${esc(s.slug)}" data-section="${s.id}"><div class="wrap">${head(s)}${cta(s)}</div></section>`;
+    // "overview": on its own page this section shows the first paragraph of every subsection with a "See more" link; new subsections appear here by themselves
+    if (st.overview && PAGE === s.slug) {
+      const firstP = (h) => { const m = String(h || "").match(/<p[^>]*>[\s\S]*?<\/p>/i); return m ? m[0] : (h ? `<p>${h}</p>` : ""); };
+      const more = S.lang === "ml" ? "കൂടുതൽ കാണുക" : "See more";
+      const ov = [...S.db.sections].filter((x) => (x.settings || {}).page === s.slug).sort((a, b) => a.sort - b.sort)
+        .map((x) => `<article class="ov-item"${x.visible === false ? ' data-hidden="1"' : ""}><h3><a href="#${esc(x.slug)}">${esc(tr(x.title).v || tr(x.eyebrow).v)}</a></h3><div class="d">${firstP(clean(tr(x.body).v))}</div><a class="more" href="#${esc(x.slug)}">${more} →</a></article>`).join("");
+      return `<section class="block" id="${esc(s.slug)}" data-section="${s.id}"><div class="wrap">${head(s)}<div class="ov">${ov}</div></div></section>`;
+    }
     // the featured card shows a framed profile photo (same shape for everyone, repositioned with "Adjust photo") on the left, with the text on the right
     const ph = (it, cls) => PH(cls === "featured" ? "profile" : st.photo === "portrait" ? "portrait" : "card", "section_items", it.id, "image_url", it.image_url, tr(it.title).v);
     // a large profile with no photo yet (visitors) is text only, full width: the photo is added later in the editor
@@ -281,7 +289,7 @@
   const fmtShort = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString(S.lang === "ml" ? "ml-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
   R.monks = (s) => {
     const its = items(s), ml = S.lang === "ml";
-    const col = ml ? ["പേര്", "വ്രതവാഗ്ദാനം", "തിരുപ്പട്ടം"] : ["Name", "Profession", "Ordination"];
+    const col = ml ? ["പേര്", "Profession", "Ordination"] : ["Name", "Profession", "Ordination"];
     const row = (it) => { const x = it.extra || {}, role = tr(it.label).v;
       return `<div class="monk" role="row" ${rowAttr("section_items", it)}>
         <div class="mk-name" role="cell">${it.image_url ? PH("portrait", "section_items", it.id, "image_url", it.image_url, tr(it.title).v) : ""}
@@ -419,7 +427,8 @@
     chrome();
     const backText = L("back_main") || (S.lang === "ml" ? "പ്രധാന പേജിലേക്ക് മടങ്ങുക" : "Back to main page");
     const back = `<div class="wrap back-row"><a class="back-btn" href="index.html#${esc(PAGE)}"><span aria-hidden="true">←</span> ${esc(backText)}</a></div>`;
-    const mine = PAGE ? secs.filter((s) => s.slug === PAGE) : secs;
+    const onPage = (s) => (s.settings || {}).page;   // a section with settings.page = "activities" lives on activities.html, not on the main page
+    const mine = PAGE ? secs.filter((s) => s.slug === PAGE || onPage(s) === PAGE).sort((a, b) => (b.slug === PAGE) - (a.slug === PAGE)) : secs.filter((s) => !onPage(s));   // the page's own section (the overview) comes first
     const gone = `<div class="wrap"><p class="muted">${S.lang === "ml" ? "ഈ പേജ് ലഭ്യമല്ല." : "This page is not available."}</p></div>`;
     $("#main").innerHTML = (PAGE ? back : "") + (PAGE && !mine.length ? gone : "") + mine.filter((s) => s !== heroTiles && s.kind !== "intro").map((s) => (R[s.kind] || R.text)(s).replace(/data-section="([^"]+)"/, `data-section="$1"${s.visible === false ? ' data-hidden="1"' : ""} data-kind="${s.kind}"`)).join("") + (PAGE ? back : "");
     // the band colour on every second section, starting with the first one (Leadership)

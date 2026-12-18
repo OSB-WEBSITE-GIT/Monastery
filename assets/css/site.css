@@ -314,6 +314,13 @@ html[lang="ml"] .album .t{font-family:inherit;font-size:1.02rem}
 .back-row:last-child{padding-top:.5rem;padding-bottom:2.5rem}
 .back-btn{display:inline-flex;align-items:center;gap:.55rem;padding:.6rem 1.1rem;border:1px solid var(--rule);border-radius:999px;background:transparent;color:var(--ink);text-decoration:none;font-family:var(--f-label);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}
 .back-btn:hover,.back-btn:focus-visible{border-color:var(--accent);color:var(--accent)}
+/* overview of the subsections at the top of a page of its own */
+.ov{display:grid;gap:1.75rem;margin-top:1.5rem}
+.ov-item{border-top:1px solid var(--rule);padding-top:1.1rem}
+.ov-item h3{font-family:var(--f-display);font-size:1.35rem;font-weight:600;margin:0 0 .4rem}
+.ov-item h3 a{color:inherit;text-decoration:none}
+.ov-item h3 a:hover,.ov-item h3 a:focus-visible{color:var(--accent)}
+.ov-item[data-hidden="1"]{opacity:.55}
 html[lang="ml"] .back-btn{font-family:"Noto Serif Malayalam",serif;letter-spacing:0;font-size:.92rem;text-transform:none}
 .card.featured .card-text{display:grid;gap:.5rem;align-content:start;min-width:0}
 .card.featured .d{max-width:38rem;margin-top:.4rem}
